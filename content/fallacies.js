@@ -1,28 +1,28 @@
 /* Logical fallacies, carried over from "Flag the Fallacy". Add statements to RAW: [answer, statement, explanation]. */
 window.FALLACY = (() => {
 const F = {
-  bandwagon:   { name: "Bandwagon", latin: "argumentum ad populum", def: "Treating popularity as proof that something is true or good.", ask: "Would it still be true if nobody believed it?" },
-  adhominem:   { name: "Ad Hominem", latin: "argumentum ad hominem", def: "Attacking the person instead of their argument.", ask: "Is the criticism about the argument, or about the person?" },
-  strawman:    { name: "Straw Man", latin: "", def: "Twisting someone's position into a weaker one, then attacking that.", ask: "Is this what the other side actually said?" },
-  falsedilemma:{ name: "False Dilemma", latin: "false dichotomy", def: "Presenting only two options when more exist.", ask: "Are these really the only two options?" },
-  slippery:    { name: "Slippery Slope", latin: "", def: "Claiming one step will inevitably set off a chain of extreme outcomes.", ask: "Is each step in the chain actually likely?" },
-  authority:   { name: "Appeal to Authority", latin: "argumentum ad verecundiam", def: "Treating someone's fame or status as proof, often outside their field.", ask: "Is this person an expert on this specific question?" },
-  hasty:       { name: "Hasty Generalization", latin: "secundum quid", def: "A sweeping conclusion drawn from a tiny or unrepresentative sample.", ask: "How big and representative is the sample?" },
-  posthoc:     { name: "False Cause", latin: "post hoc ergo propter hoc", def: "Assuming that because B followed A, A caused B.", ask: "Could something else explain what happened?" },
-  circular:    { name: "Circular Reasoning", latin: "petitio principii", def: "The conclusion is hidden inside the premises.", ask: "Does the conclusion appear in the reasons given for it?" },
-  redherring:  { name: "Red Herring", latin: "ignoratio elenchi", def: "Bringing up something irrelevant to steer away from the issue.", ask: "Has the topic quietly changed?" },
-  emotion:     { name: "Appeal to Emotion", latin: "argumentum ad passiones", def: "Stirring up feelings in place of giving reasons.", ask: "Take away the feelings. What reasons are left?" },
-  tuquoque:    { name: "Tu Quoque", latin: "tu quoque, “you too”", def: "Dismissing criticism by pointing to the critic's own hypocrisy.", ask: "Does the critic's behavior change whether the criticism is right?" },
-  nature:      { name: "Appeal to Nature", latin: "argumentum ad naturam", def: "Assuming natural means good or safe, and unnatural means bad.", ask: "Is “natural” being used as a stand-in for “safe” or “good”?" },
-  ignorance:   { name: "Appeal to Ignorance", latin: "argumentum ad ignorantiam", def: "Claiming something is true because it hasn't been proven false.", ask: "Is a lack of evidence being treated as evidence?" },
-  sunkcost:    { name: "Sunk Cost", latin: "", def: "Sticking with something because of what's already been spent on it.", ask: "Ignoring what's already spent, what's the best choice now?" },
-  scotsman:    { name: "No True Scotsman", latin: "", def: "Redefining a group on the spot to dismiss a counterexample.", ask: "Was the group redefined to exclude the counterexample?" },
-  loaded:      { name: "Loaded Question", latin: "plurium interrogationum", def: "A question that sneaks in an assumption the listener hasn't accepted.", ask: "What would answering at all force you to admit?" },
-  genetic:     { name: "Genetic Fallacy", latin: "", def: "Judging an idea or thing by where it came from, not its merits.", ask: "Does the origin tell us whether it's true or good today?" },
-  composition: { name: "Composition / Division", latin: "", def: "Assuming what's true of the parts is true of the whole, or the reverse.", ask: "Do the parts and the whole really share this property?" },
-  anecdotal:   { name: "Anecdotal Evidence", latin: "", def: "Letting one personal story outweigh broader evidence.", ask: "Is one story standing in for the data?" },
-  tradition:   { name: "Appeal to Tradition", latin: "argumentum ad antiquitatem", def: "Claiming something is right because it's always been done that way.", ask: "Is “we've always done it” the only reason given?" },
-  middleground:{ name: "Middle Ground", latin: "argumentum ad temperantiam", def: "Assuming the truth must lie halfway between two claims.", ask: "Is the midpoint backed by evidence, or just convenient?" }
+  bandwagon:   { name: "Bandwagon", latin: "argumentum ad populum", def: "Treating popularity as proof that something is true or good.", ask: "Would it still be true if nobody believed it?", say: "Lots of people believing it doesn’t make it true. What’s the actual evidence?" },
+  adhominem:   { name: "Ad Hominem", latin: "argumentum ad hominem", def: "Attacking the person instead of their argument.", ask: "Is the criticism about the argument, or about the person?", say: "That’s about the person, not the point. What’s actually wrong with the argument?" },
+  strawman:    { name: "Straw Man", latin: "", def: "Twisting someone's position into a weaker one, then attacking that.", ask: "Is this what the other side actually said?", say: "That’s not what was said. The actual claim is smaller than that, so let’s discuss the real one." },
+  falsedilemma:{ name: "False Dilemma", latin: "false dichotomy", def: "Presenting only two options when more exist.", ask: "Are these really the only two options?", say: "Are those really the only two options? There’s a lot of room in between." },
+  slippery:    { name: "Slippery Slope", latin: "", def: "Claiming one step will inevitably set off a chain of extreme outcomes.", ask: "Is each step in the chain actually likely?", say: "Why would that first step lead all the way there? What would stop it halfway?" },
+  authority:   { name: "Appeal to Authority", latin: "argumentum ad verecundiam", def: "Treating someone's fame or status as proof, often outside their field.", ask: "Is this person an expert on this specific question?", say: "They’re impressive, but are they an expert on this exact topic? What do people who study it say?" },
+  hasty:       { name: "Hasty Generalization", latin: "secundum quid", def: "A sweeping conclusion drawn from a tiny or unrepresentative sample.", ask: "How big and representative is the sample?", say: "That’s a pretty small sample. Is there bigger evidence that it’s true in general?" },
+  posthoc:     { name: "False Cause", latin: "post hoc ergo propter hoc", def: "Assuming that because B followed A, A caused B.", ask: "Could something else explain what happened?", say: "It happened after, but how do we know it caused it? What else changed at the same time?" },
+  circular:    { name: "Circular Reasoning", latin: "petitio principii", def: "The conclusion is hidden inside the premises.", ask: "Does the conclusion appear in the reasons given for it?", say: "That uses the conclusion as the reason. What’s the independent evidence?" },
+  redherring:  { name: "Red Herring", latin: "ignoratio elenchi", def: "Bringing up something irrelevant to steer away from the issue.", ask: "Has the topic quietly changed?", say: "That might matter, but it’s a different topic. Back to the original question." },
+  emotion:     { name: "Appeal to Emotion", latin: "argumentum ad passiones", def: "Stirring up feelings in place of giving reasons.", ask: "Take away the feelings. What reasons are left?", say: "I get why that feels strong. But feelings aside, what’s the reason it’s true?" },
+  tuquoque:    { name: "Tu Quoque", latin: "tu quoque, “you too”", def: "Dismissing criticism by pointing to the critic's own hypocrisy.", ask: "Does the critic's behavior change whether the criticism is right?", say: "Maybe they don’t follow it themselves, but is the point itself right or wrong?" },
+  nature:      { name: "Appeal to Nature", latin: "argumentum ad naturam", def: "Assuming natural means good or safe, and unnatural means bad.", ask: "Is “natural” being used as a stand-in for “safe” or “good”?", say: "Plenty of natural things are harmful and plenty of artificial things are safe. What does the evidence say about this one?" },
+  ignorance:   { name: "Appeal to Ignorance", latin: "argumentum ad ignorantiam", def: "Claiming something is true because it hasn't been proven false.", ask: "Is a lack of evidence being treated as evidence?", say: "Not being disproven isn’t the same as being proven. What evidence actually supports it?" },
+  sunkcost:    { name: "Sunk Cost", latin: "", def: "Sticking with something because of what's already been spent on it.", ask: "Ignoring what's already spent, what's the best choice now?", say: "That cost is gone either way. Starting from today, what’s the best choice?" },
+  scotsman:    { name: "No True Scotsman", latin: "", def: "Redefining a group on the spot to dismiss a counterexample.", ask: "Was the group redefined to exclude the counterexample?", say: "You changed the definition to save the claim. Maybe the claim just has exceptions?" },
+  loaded:      { name: "Loaded Question", latin: "plurium interrogationum", def: "A question that sneaks in an assumption the listener hasn't accepted.", ask: "What would answering at all force you to admit?", say: "That question assumes something I don’t accept. First, is that assumption even true?" },
+  genetic:     { name: "Genetic Fallacy", latin: "", def: "Judging an idea or thing by where it came from, not its merits.", ask: "Does the origin tell us whether it's true or good today?", say: "Where it came from doesn’t settle whether it’s right. Let’s judge it on its merits." },
+  composition: { name: "Composition / Division", latin: "", def: "Assuming what's true of the parts is true of the whole, or the reverse.", ask: "Do the parts and the whole really share this property?", say: "What’s true of the parts isn’t automatically true of the whole, or the other way around." },
+  anecdotal:   { name: "Anecdotal Evidence", latin: "", def: "Letting one personal story outweigh broader evidence.", ask: "Is one story standing in for the data?", say: "That’s one story. What does the bigger picture, the actual data, show?" },
+  tradition:   { name: "Appeal to Tradition", latin: "argumentum ad antiquitatem", def: "Claiming something is right because it's always been done that way.", ask: "Is “we've always done it” the only reason given?", say: "We’ve done it a long time, but is it the best way? What’s the reason besides habit?" },
+  middleground:{ name: "Middle Ground", latin: "argumentum ad temperantiam", def: "Assuming the truth must lie halfway between two claims.", ask: "Is the midpoint backed by evidence, or just convenient?", say: "The middle isn’t automatically right. Which side does the evidence actually support?" }
 };
 const NEAR = [
   ["bandwagon", "authority", "tradition"],
@@ -129,5 +129,30 @@ const RAW = [
   ["none", "The ice is only 2 cm thick, and safety guidelines say you need at least 10 cm to walk on it, so we shouldn't go out on the lake.", "Applying an established safety guideline to a measured fact is sound reasoning."],
   ["none", "My flight boards at 7:00, the drive takes an hour, and security can take 45 minutes, so I should leave by 5:00.", "Planning from known times with a buffer is sound reasoning."]
 ];
-return { F, NEAR, ORDER: Object.keys(F), BANK: RAW.map((r, i) => ({ id: i, a: r[0], t: r[1], e: r[2] })) };
+const ALIASES = {
+  bandwagon: ["bandwagon", "ad populum", "argumentum ad populum", "appeal to popularity", "popularity", "appeal to the majority", "appeal to the masses", "everyone does it"],
+  adhominem: ["ad hominem", "hominem", "personal attack", "attacking the person", "attack the person", "insult"],
+  strawman: ["straw man", "strawman", "strawmanning", "misrepresentation", "misrepresenting"],
+  falsedilemma: ["false dilemma", "false dichotomy", "either or", "black and white", "false choice", "dilemma", "dichotomy"],
+  slippery: ["slippery slope", "slope"],
+  authority: ["appeal to authority", "false authority", "authority", "ad verecundiam", "argument from authority", "celebrity"],
+  hasty: ["hasty generalization", "hasty generalisation", "generalization", "generalisation", "overgeneralization", "sweeping generalization", "small sample", "hasty"],
+  posthoc: ["false cause", "post hoc", "post hoc ergo propter hoc", "correlation causation", "correlation is not causation", "questionable cause", "causation"],
+  circular: ["circular reasoning", "circular", "begging the question", "circular argument", "petitio principii"],
+  redherring: ["red herring", "herring", "distraction", "deflection", "changing the subject", "diversion"],
+  emotion: ["appeal to emotion", "emotional appeal", "emotion", "appeal to pity", "appeal to fear", "ad passiones", "emotional manipulation", "guilt trip"],
+  tuquoque: ["tu quoque", "hypocrisy", "you too", "whataboutism", "appeal to hypocrisy"],
+  nature: ["appeal to nature", "naturalistic fallacy", "nature", "natural"],
+  ignorance: ["appeal to ignorance", "argument from ignorance", "ignorance", "ad ignorantiam", "burden of proof"],
+  sunkcost: ["sunk cost", "sunk costs", "sunk cost fallacy"],
+  scotsman: ["no true scotsman", "true scotsman", "scotsman", "no true"],
+  loaded: ["loaded question", "loaded", "complex question", "presupposition"],
+  genetic: ["genetic fallacy", "genetic", "origin fallacy", "judging by origin"],
+  composition: ["composition", "division", "composition division", "composition and division", "part whole"],
+  anecdotal: ["anecdotal evidence", "anecdotal", "anecdote", "personal experience", "one story"],
+  tradition: ["appeal to tradition", "tradition", "ad antiquitatem", "appeal to antiquity", "always done it"],
+  middleground: ["middle ground", "golden mean", "argument to moderation", "false compromise", "split the difference", "compromise", "moderation"],
+  none: ["no fallacy", "none", "nothing", "nothing wrong", "sound", "sound reasoning", "valid", "fine", "correct", "logical", "good reasoning", "no flaw", "ok", "okay", "no", "its fine"]
+};
+return { F, NEAR, ALIASES, ORDER: Object.keys(F), BANK: RAW.map((r, i) => ({ id: i, a: r[0], t: r[1], e: r[2] })) };
 })();

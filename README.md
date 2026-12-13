@@ -4,8 +4,8 @@ A personal daily-learning app to use instead of scrolling. Plain HTML/JS, no bui
 
 ## Daily loop
 - **Memory review** – spaced repetition. Everything you learn comes back after 1, 3, 7, 14, 30 and 90 days. Right answer → longer gap; wrong → back to tomorrow.
-- **Chess** – 3 verified checkmate puzzles (mate in 1, mate in 2, harder mate in 2). Puzzle rating like chess.com.
-- **Flag the fallacy** – 5 statements, two flags each.
+- **Chess** – 3 real puzzles a day from the Lichess puzzle database (CC0), picked around your rating: forks, pins, sacrifices, endgames, mating patterns. Link your chess.com username to start at your puzzle rating.
+- **Flag the fallacy** – 5 statements: type (or say) the fallacy's name, then write what you'd say back and compare it with a model reply.
 - **Cosmos** – one physics / black hole lesson + quiz + fact.
 - **Both sides** – one contested question: shared facts, the strongest case for each side, the crux, then sort arguments to the side that makes them. Records where you lean before and after.
 - **Watch** (bonus) – one video a day from a queue you fill yourself; the next one unlocks tomorrow.

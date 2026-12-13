@@ -15,11 +15,19 @@ const dayNo = k => daysBetween("2026-12-01", k);
 
 /* ---------- content ---------- */
 const FA = window.FALLACY, CO = window.COSMOS || [], SD = window.SIDES || [], P = window.PUZZLES || [];
-const M1 = P.filter(p => p.k === "m1").sort((a, b) => a.r - b.r);
-const M2 = P.filter(p => p.k === "m2").sort((a, b) => a.r - b.r);
-const ord = (arr, salt) => shuffle(arr.map(p => p.id), mulberry32(hashStr("orbit-" + salt)));
-const O1 = ord(M1, "m1"), O2a = ord(M2.slice(0, M2.length >> 1), "m2a"), O2b = ord(M2.slice(M2.length >> 1), "m2b");
-const at = (o, n) => o[((n % o.length) + o.length) % o.length];
+const PZ = Object.fromEntries(P.map(p => [p.id, p]));
+function nearRating(target, exclude, rng = Math.random, n = 15) {
+  const pool = P.filter(p => !exclude.has(p.id));
+  const src = pool.length ? pool : P;
+  const near = src.slice().sort((a, b) => Math.abs(a.r - target) - Math.abs(b.r - target)).slice(0, n);
+  return near[Math.floor(rng() * near.length)];
+}
+function dailyChessIds(k) {
+  const rng = mulberry32(hashStr("ch:" + k)), used = new Set(S.chess.rated);
+  return [S.chess.r - 250, S.chess.r - 50, S.chess.r + 150].map(t => { const p = nearRating(t, used, rng); used.add(p.id); return p.id; });
+}
+const THEME = { pillsburysMate: "Pillsbury's mate", morphysMate: "Morphy's mate", swallowstailMate: "Swallow's tail mate", xRayAttack: "X-ray attack", enPassant: "En passant", killBoxMate: "Kill box mate", doubleBishopMate: "Double bishop mate", vukovicMate: "Vukovic mate", blindSwineMate: "Blind swine mate" };
+const themeName = t => THEME[t] || (t.charAt(0).toUpperCase() + t.slice(1).replace(/([A-Z])/g, " $1").toLowerCase());
 
 /* ---------- state ---------- */
 const KEY = "orbit-v1";
@@ -70,12 +78,13 @@ function buildCard(id) {
   if (t === "co") { const L = CO[+a]; if (!L || !L.quiz[+b]) return null; return { id, t, i: +a, q: +b, order: shuffle(L.quiz[+b].o.map((_, i) => i)) }; }
   if (t === "fa") { const items = FA.BANK.filter(x => x.a === a); if (!items.length) return null; const it = items[Math.floor(Math.random() * items.length)]; return { id, t, f: a, item: it.id, def: Math.random() < 0.3, opts: makeOptions(it, Math.random) }; }
   if (t === "sd") { const T = SD[+a]; if (!T || !T.check[+b]) return null; return { id, t, i: +a, c: +b, flip: Math.random() < 0.5 }; }
-  if (t === "ch") return P[+a] ? { id, t, p: +a } : null;
+  if (t === "ch") return PZ[a] ? { id, t, p: a } : null;
   return null;
 }
 function ensureDay() {
   const d = D();
-  if (!d.chess) d.chess = { ids: [at(O1, dayNo(today)), at(O2a, dayNo(today)), at(O2b, dayNo(today))], i: 0, res: [], done: false };
+  if (d.chess && d.chess.ids.some(id => !PZ[id])) { if (d.chess.done) d.chess.ids = dailyChessIds(today); else d.chess = null; }
+  if (!d.chess) d.chess = { ids: dailyChessIds(today), i: 0, res: [], done: false };
   if (!d.fallacy) d.fallacy = { q: buildFallacyDaily(today), i: 0, picks: [], done: false };
   if (!d.cosmos) d.cosmos = { i: nextIdx(CO.length, S.cosmosDone), stage: 0, ans: [], done: false };
   if (!d.sides) d.sides = { i: nextIdx(SD.length, S.sidesDone), flip: mulberry32(hashStr("sd" + today))() < 0.5, stage: 0, chk: [], done: false };
@@ -162,7 +171,7 @@ const MEDAL = c => `<svg viewBox="0 0 40 40"><path d="M13 2h6l-3 12h-6zM21 2h6l3
 /* ---------- chess ---------- */
 let CG = null;
 function startPuzzle(p, o) {
-  CG = { p, ctx: o.ctx, step: 0, fen: p.fen, sel: null, last: null, bad: null, missed: false, solved: false, over: false, busy: false, promo: null, msg: "", mcls: "", strict: !!o.strict, rated: !!o.rated, onEnd: o.onEnd, delta: null };
+  CG = { p, ctx: o.ctx, step: 0, fen: p.fen, sel: null, last: p.last ? [p.last.slice(0, 2), p.last.slice(2, 4)] : null, bad: null, missed: false, solved: false, over: false, busy: false, promo: null, msg: "", mcls: "", strict: !!o.strict, rated: !!o.rated, onEnd: o.onEnd, delta: null };
 }
 function ensurePuzzle(ctx, p, o) { if (!CG || CG.ctx !== ctx) startPuzzle(p, Object.assign({}, o, { ctx })); }
 function parseFen(fen) {
@@ -201,9 +210,10 @@ function chessPanel(extra) {
   const promo = G.promo ? `<div class="promo">${G.promo.map(u => `<button data-promo="${u}"><span class="pc ${me}">${GLYPH[u[4]]}&#xFE0E;</span></button>`).join("")}</div>` : "";
   const delta = G.delta != null ? ` · rating ${G.delta >= 0 ? "+" : ""}${G.delta}` : "";
   return `<div class="cg">
-    <p class="prompt"><i class="${me}"></i>${me === "w" ? "White" : "Black"} to move · mate in ${G.p.k === "m1" ? 1 : 2}<span class="muted small" style="margin-left:auto">puzzle ${G.p.r}</span></p>
+    <p class="prompt"><i class="${me}"></i>${me === "w" ? "White" : "Black"} to move · ${G.p.m ? "mate in " + G.p.m : "find the best move"}<span class="muted small" style="margin-left:auto">puzzle ${G.p.r}</span></p>
     ${boardHtml()}${promo}
     <p class="msg ${G.mcls}">${esc(G.msg)}${delta}</p>
+    ${G.over && !G.busy ? `<p class="small" style="text-align:center">${((G.p.th && G.p.th.length) ? G.p.th : [G.p.m ? "checkmate" : "winningTactic"]).map(t => `<span class="tag">${esc(themeName(t))}</span>`).join(" ")} ${G.p.url ? `<a href="${esc(G.p.url)}" target="_blank" rel="noopener">See the game</a>` : ""}</p>` : ""}
     <div class="row">${!G.over && !G.strict ? `<button class="btn ghost" data-act="solution">Show solution</button>` : ""}${G.over ? extra : ""}</div>
   </div>`;
 }
@@ -239,13 +249,13 @@ function tryMove(u) {
   }
   G.fen = ok.f; G.last = [u.slice(0, 2), u.slice(2, 4)]; G.bad = null;
   if (ok.r) {
-    G.busy = true; G.msg = "Good. Now your opponent replies…"; G.mcls = ""; render();
-    setTimeout(() => { if (G !== CG) return; G.fen = ok.rf; G.last = [ok.r.slice(0, 2), ok.r.slice(2, 4)]; G.step++; G.busy = false; G.msg = "Finish it."; render(); }, 650);
+    G.busy = true; G.msg = "Good move. Your opponent replies…"; G.mcls = ""; render();
+    setTimeout(() => { if (G !== CG) return; G.fen = ok.rf; G.last = [ok.r.slice(0, 2), ok.r.slice(2, 4)]; G.step++; G.busy = false; G.msg = "Keep going."; render(); }, 650);
     return;
   }
   G.step++;
   if (G.step >= G.p.steps.length) {
-    G.solved = true; G.over = true; G.msg = "Checkmate!"; G.mcls = "good";
+    G.solved = true; G.over = true; G.msg = G.p.m ? "Checkmate!" : "Solved!"; G.mcls = "good";
     if (!G.missed && G.rated) { const d = rateOnce(G.p, 1); if (d != null) G.delta = d; }
     render(); finishPuzzle(G, true);
   } else render();
@@ -330,7 +340,7 @@ function vToday() {
       <div class="sech"><h2>Today's session</h2><span>about 10 min</span></div>
       ${pr.needRev ? task("review", "Memory review", rv.done ? `${rv.res.filter(Boolean).length} of ${rv.cards.length} remembered` : `${rvLeft} idea${rvLeft === 1 ? "" : "s"} to recall before you forget`, "var(--half)", rv.done ? "done" : rv.i > 0 ? "go" : "new") : ""}
       ${task("chess", "Chess", "3 checkmate puzzles", "var(--t-chess)", stt(d.chess), dots(d.chess.res, 3, d.chess.done ? -1 : d.chess.i))}
-      ${task("fallacy", "Flag the fallacy", "5 statements: spot the flawed reasoning", "var(--t-fallacy)", stt(d.fallacy), dots(d.fallacy.picks.map(p => p && p.res), 5, d.fallacy.done ? -1 : d.fallacy.i))}
+      ${task("fallacy", "Flag the fallacy", "5 statements: name it, then answer it", "var(--t-fallacy)", stt(d.fallacy), dots(d.fallacy.picks.map(p => p && p.res), 5, d.fallacy.done ? -1 : d.fallacy.i))}
       ${task("cosmos", "Cosmos", esc(CO[d.cosmos.i].title), "var(--t-cosmos)", stt(d.cosmos, false))}
       ${task("sides", "Both sides", esc(SD[d.sides.i].q), "var(--t-sides)", stt(d.sides, false))}
     </section>
@@ -343,40 +353,33 @@ function vToday() {
 
 function vChess() {
   const d = D(), c = d.chess;
-  const top = head(`Daily chess · puzzle ${Math.min(c.i + 1, 3)} of 3 · rating ${S.chess.r}`, c.done ? "Chess done" : "Find the checkmate", pips(c.res, 3, c.done ? -1 : c.i));
+  const top = head(`Daily chess · puzzle ${Math.min(c.i + 1, 3)} of 3 · rating ${S.chess.r}`, c.done ? "Chess done" : "Daily puzzles", pips(c.res, 3, c.done ? -1 : c.i));
   if (c.done) {
     const n = c.res.filter(r => r === "g").length;
     return top + `<section class="card"><p class="big">${n}/3</p><p>solved on the first try. Your puzzle rating is <b>${S.chess.r}</b>.</p><p class="small muted" style="margin-top:8px">Puzzles you missed come back in your memory review.</p></section>
       <div class="row"><button class="btn" data-go="today">Back to today</button><button class="btn ghost" data-go="rated">More puzzles</button></div>`;
   }
-  const p = P[c.ids[c.i]];
+  const p = PZ[c.ids[c.i]];
   ensurePuzzle("daily-" + today + "-" + c.i, p, { rated: true, onEnd: r => {
     c.res[c.i] = r.solved ? (r.clean ? "g" : "y") : "r";
-    addXP(r.solved ? (r.clean ? (p.k === "m1" ? 10 : 20) : 5) : 0); save(); render();
+    addXP(r.solved ? (r.clean ? 10 + Math.max(0, Math.round((p.r - S.chess.r) / 25)) : 5) : 0); save(); render();
   } });
   if (c.res[c.i] && !CG.over) { CG.over = true; CG.msg = "Already played."; }
   return top + chessPanel(`<button class="btn" data-act="chess-next">${c.i < 2 ? "Next puzzle" : "Finish"}</button>`);
 }
 
-function pickRated() {
-  const R = S.chess.r, pool = P.filter(p => !S.chess.rated.includes(p.id));
-  const src = pool.length ? pool : P;
-  const near = src.slice().sort((a, b) => Math.abs(a.r - R) - Math.abs(b.r - R)).slice(0, 12);
-  return near[Math.floor(Math.random() * near.length)].id;
-}
+function pickRated() { return nearRating(S.chess.r, new Set(S.chess.rated), Math.random, 12).id; }
 function vRated() {
-  if (S.ratedCur == null || !P[S.ratedCur]) { S.ratedCur = pickRated(); save(); }
-  const p = P[S.ratedCur];
+  if (S.ratedCur == null || !PZ[S.ratedCur]) { S.ratedCur = pickRated(); save(); }
+  const p = PZ[S.ratedCur];
   ensurePuzzle("rated-" + p.id, p, { rated: true, onEnd: r => { addXP(r.solved && r.clean ? 8 : 0); } });
   return head("Rated puzzles", `Rating ${S.chess.r}`, `<p class="muted small">Puzzles are picked near your rating. First try counts.</p>`) +
-    chessPanel(`<button class="btn" data-act="rated-next">Next puzzle</button>`);
+    chessPanel(`<button class="btn" data-act="rated-next">Next puzzle</button>`) + ratingForms();
 }
 
 let RU = null;
 function nextRush() {
-  const target = 650 + RU.score * 45;
-  const pool = P.filter(p => !RU.used.includes(p.id)).sort((a, b) => Math.abs(a.r - target) - Math.abs(b.r - target)).slice(0, 8);
-  const p = pool[Math.floor(Math.random() * pool.length)];
+  const p = nearRating(600 + RU.score * 70, new Set(RU.used), Math.random, 8);
   RU.used.push(p.id); RU.n++;
   startPuzzle(p, { ctx: "rush-" + RU.n, strict: true, onEnd: r => {
     if (!RU || !RU.active) return;
@@ -394,7 +397,7 @@ function endRush() {
 }
 function vRush() {
   if (!RU || (!RU.active && !RU.over)) return head("Puzzle Rush", `Best: ${S.rushBest}`) + `<section class="card" style="display:flex;flex-direction:column;gap:12px">
-    <p>Solve as many mate puzzles as you can in <b>3 minutes</b>. They get harder as you go. Three misses and you're out. One try per puzzle.</p>
+    <p>Solve as many puzzles as you can in <b>3 minutes</b>. They get harder as you go. Three misses and you're out. One try per puzzle.</p>
     <button class="btn wide" data-act="rush-start">Start the clock</button></section>`;
   if (RU.over) return head("Puzzle Rush", "Time!") + `<section class="card"><p class="big">${RU.score}</p><p>${RU.best ? "New personal best!" : `Your best is ${S.rushBest}.`} Missed puzzles go into your memory review.</p></section>
     <div class="row"><button class="btn" data-act="rush-start">Play again</button><button class="btn ghost" data-go="practice">Done</button></div>`;
@@ -408,28 +411,49 @@ function vFallacy() {
   const d = D(), F = d.fallacy;
   const res = F.picks.map(p => p && p.res);
   const score = F.picks.filter(p => p && (p.res === "g" || p.res === "y")).length;
-  const top = head(`Flag the fallacy · ${Math.min(F.i + 1, 5)} of 5`, F.done ? "Final whistle" : "Make the call", pips(res, 5, F.done ? -1 : F.i));
+  const top = head(`Flag the fallacy · ${Math.min(F.i + 1, 5)} of 5`, F.done ? "Final whistle" : "Name it, then answer it", pips(res, 5, F.done ? -1 : F.i));
   if (F.done) {
-    const rev = F.q.map((q, i) => { const it = FA.BANK[q.id], p = F.picks[i] || {}; return `<div class="li" style="align-items:flex-start"><span class="tx"><b>${esc(fName(it.a))}</b><span>${esc(it.t)}</span></span><span class="${p.res === "g" ? "ok" : "muted"}">${p.res === "g" ? "✓" : p.res === "y" ? "½" : "✗"}</span></div>`; }).join("");
-    return top + `<section class="card"><p class="big">${score}/5</p><p>calls correct. Fallacies you just met will come back in your memory review in a day, then 3 days, a week, and beyond.</p></section>
+    const rev = F.q.map((q, i) => { const it = FA.BANK[q.id], p = F.picks[i] || {}, f = FA.F[it.a]; return `<div class="card"><p class="small muted">${esc(it.t)}</p><p style="margin-top:4px"><b>${esc(fName(it.a))}</b> ${p.res === "g" ? "✓" : p.res === "y" ? "½" : "✗"}</p>${f ? `<p class="small" style="margin-top:4px"><b>Say:</b> “${esc(f.say)}”</p>` : ""}</div>`; }).join("");
+    return top + `<section class="card"><p class="big">${score}/5</p><p>named correctly. Each fallacy comes back in your memory review in a day, then 3 days, a week, and beyond, and you'll answer it again each time.</p></section>
       <div class="row"><button class="btn" data-go="today">Back to today</button><button class="btn ghost" data-go="endless">Endless mode</button></div>
-      <h2>Review the calls</h2><div class="list">${rev}</div>`;
+      <h2>Today's statements</h2><div class="list">${rev}</div>`;
   }
-  const q = F.q[F.i], item = FA.BANK[q.id], p = F.picks[F.i] || { tries: [], res: null };
-  let extra = "";
-  if (p.res) {
-    const label = F.i === 4 ? "See results" : "Next statement";
-    extra = p.res === "g" ? fVerdict(item, "", "Good call", "+10 XP", label, "f-next") : p.res === "y" ? fVerdict(item, "y", "Second flag", "+5 XP", label, "f-next") : fVerdict(item, "r", "Missed call", "+0", label, "f-next");
-  } else if (p.tries.length === 1) extra = `<p class="nudge">Not that one. One more flag for half points.</p>`;
-  return top + (p.res ? extra : "") + fallacyQ(item, q.options, p.tries, !!p.res, "fpick") + (p.res ? "" : extra);
+  const q = F.q[F.i], item = FA.BANK[q.id], f = item.a === "none" ? null : FA.F[item.a];
+  const p = F.picks[F.i] || { tries: [], res: null };
+  const quote = `<p class="eyebrow">Someone says:</p><blockquote class="quote" style="margin:0">${esc(item.t)}</blockquote>`;
+  if (!p.res) {
+    const nudge = p.unk ? `<p class="nudge">I don't recognise “${esc(p.unk)}”. Try a name from the rulebook, like Straw Man or False Cause.</p>`
+      : p.tries.length ? `<p class="nudge">Not ${esc(fName(p.tries[p.tries.length - 1]))}. One more try for half points.</p>` : "";
+    return top + quote + nudge + `<form id="fname" class="sec"><label for="fin"><b>What's wrong with this reasoning?</b><br><span class="muted small">Type the fallacy's name, or “none” if it holds up.</span></label>
+      <input type="text" id="fin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. straw man" enterkeyhint="go">
+      <button class="btn wide" type="submit">Check</button></form>
+      ${p.hint ? `<div class="opts">${q.options.concat("none").map(id => optBtn(id, { attr: "fpick", hint: S.hints, wrong: p.tries.includes(id), disabled: p.tries.includes(id) })).join("")}</div>` : `<button class="btn ghost wide" data-act="f-hint">Stuck? Show choices</button>`}
+      <p class="small muted">Tip: tap the microphone on your keyboard to say your answer out loud.</p>`;
+  }
+  const title = p.res === "g" ? "Good call" : p.res === "y" ? "Got there" : "Missed call";
+  const verdict = `<section class="card verdict ${p.res === "g" ? "" : p.res}"><div class="h"><h2>${title}</h2><span class="pts">${p.res === "g" ? "+10" : p.res === "y" ? "+5" : "+0"} XP</span></div>
+    <p><b>${f ? esc(f.name) : "No fallacy: the reasoning holds up"}</b>${f && f.latin ? ` <span class="muted">· ${esc(f.latin)}</span>` : ""}</p>${f ? `<p class="small muted">${esc(f.def)}</p>` : ""}</section>`;
+  if (p.ex == null) return top + quote + verdict + `<section class="sec"><h2>${f ? "Now answer them" : "Why does it hold up?"}</h2>
+      <p class="muted">${f ? "Imagine they just said this to you. What would you say back? One or two sentences, in your own words." : "In a sentence, what makes this reasoning sound?"}</p>
+      <textarea id="fex" placeholder="${f ? "Your reply…" : "Because…"}"></textarea>
+      <div class="row"><button class="btn" data-act="f-ex">Compare</button><button class="btn ghost" data-act="f-skip">Skip</button></div></section>`;
+  const mine = p.ex ? `<section class="card"><p class="eyebrow">You said</p><p>${esc(p.ex)}</p></section>` : "";
+  const model = f ? `<section class="crux"><b>What you could say</b>“${esc(f.say)}”</section>
+      <section class="card"><p class="eyebrow">Why it fails here</p><p>${esc(item.e)}</p><p class="small muted" style="margin-top:6px"><b>Ask yourself:</b> ${esc(f.ask)}</p></section>`
+    : `<section class="crux"><b>Why it's sound</b>${esc(item.e)}</section>`;
+  const end = p.ex && p.self == null
+    ? `<section class="sec"><h2>How did yours compare?</h2><div class="row"><button class="btn ghost" data-fself="2">Just as good</button><button class="btn ghost" data-fself="1">Partly</button><button class="btn ghost" data-fself="0">Missed it</button></div></section>`
+    : `<button class="btn wide" data-act="f-next">${F.i === 4 ? "See results" : "Next statement"}</button>`;
+  return top + quote + verdict + mine + model + end;
 }
+function curPick() { const F = D().fallacy; return F.picks[F.i] || (F.picks[F.i] = { tries: [], res: null }); }
 function pickFallacy(choice) {
   const F = D().fallacy; if (F.done) return;
-  const item = FA.BANK[F.q[F.i].id];
-  const p = F.picks[F.i] || (F.picks[F.i] = { tries: [], res: null });
-  if (p.res || p.tries.includes(choice)) return;
-  p.tries.push(choice);
-  if (choice === item.a) p.res = p.tries.length === 1 ? "g" : "y"; else if (p.tries.length >= 2) p.res = "r";
+  const item = FA.BANK[F.q[F.i].id], p = curPick();
+  p.unk = null;
+  if (p.res || p.tries.includes(choice)) { render(); return; }
+  if (choice === item.a) p.res = p.tries.length === 0 && !p.hint ? "g" : "y";
+  else { p.tries.push(choice); if (p.tries.length >= 2) p.res = "r"; }
   if (p.res) {
     const m = S.fm[item.a] || (S.fm[item.a] = { s: 0, c: 0 }); m.s++; if (p.res === "g") m.c++;
     if (item.a !== "none") srsAdd("fa:" + item.a, p.res !== "g");
@@ -437,7 +461,24 @@ function pickFallacy(choice) {
   }
   save(); render(); if (p.res) window.scrollTo({ top: 0 });
 }
-
+/* typed answers: forgiving match against names, nicknames and small typos */
+const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z ]/g, " ")
+  .replace(/\b(the|a|an|fallacy|fallacies|its|it|s|this|that|is|was|of|called|example)\b/g, " ").replace(/\s+/g, " ").trim();
+function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+function matchFallacy(input) {
+  const s = norm(input); if (!s) return null;
+  let best = null, bs = 99, bl = 0;
+  for (const [key, list] of Object.entries(FA.ALIASES)) for (const raw of list) {
+    const a = norm(raw); if (!a) continue;
+    let sc = 99;
+    if (s === a) sc = 0;
+    else if (a.length >= 5 && (" " + s + " ").includes(" " + a + " ")) sc = 0.5;
+    else { const tol = a.length <= 5 ? 1 : a.length <= 10 ? 2 : 3, dd = lev(s, a); if (dd <= tol) sc = dd; }
+    if (sc === 99) continue;
+    if (sc < bs || (sc === bs && a.length > bl)) { best = key; bs = sc; bl = a.length; }
+  }
+  return best;
+}
 let E = null;
 const comboMult = c => 1 + Math.min(4, Math.floor(c / 3)) * 0.5;
 function eRound() { if (E.pos >= E.queue.length) { E.queue = shuffle(FA.BANK.map(b => b.id)); E.pos = 0; } const id = E.queue[E.pos++]; E.cur = { id, options: makeOptions(FA.BANK[id], Math.random) }; E.t = 20; E.picked = null; }
@@ -466,8 +507,8 @@ function pickEndless(choice) {
 }
 
 function vRulebook() {
-  return head(`${FA.ORDER.length} fallacies`, "The rulebook", `<p class="muted">Each with the question a good referee asks. Your accuracy shows on the right.</p>`) +
-    `<div class="list">${FA.ORDER.map(id => { const f = FA.F[id], m = S.fm[id]; return `<div class="card"><h3>${esc(f.name)}${m ? ` <span class="tag">${Math.round(m.c / m.s * 100)}%</span>` : ""}</h3>${f.latin ? `<p class="small muted">${esc(f.latin)}</p>` : ""}<p style="margin-top:6px">${esc(f.def)}</p><p class="small muted" style="margin-top:6px"><b>Ask:</b> ${esc(f.ask)}</p></div>`; }).join("")}</div>`;
+  return head(`${FA.ORDER.length} fallacies`, "The rulebook", `<p class="muted">Each with the question to ask yourself and something you can say back. Your accuracy shows beside the name.</p>`) +
+    `<div class="list">${FA.ORDER.map(id => { const f = FA.F[id], m = S.fm[id]; return `<div class="card"><h3>${esc(f.name)}${m ? ` <span class="tag">${Math.round(m.c / m.s * 100)}%</span>` : ""}</h3>${f.latin ? `<p class="small muted">${esc(f.latin)}</p>` : ""}<p style="margin-top:6px">${esc(f.def)}</p><p class="small muted" style="margin-top:6px"><b>Ask:</b> ${esc(f.ask)}</p><p class="small" style="margin-top:6px"><b>When you hear it, say:</b> “${esc(f.say)}”</p></div>`; }).join("")}</div>`;
 }
 
 /* cosmos */
@@ -589,9 +630,19 @@ function vReview() {
   }
   if (c.t === "fa") {
     const it = FA.BANK[c.item], f = FA.F[c.f];
-    return top + `<p><span class="tag">Fallacies</span></p>${stage}${c.def ? `<h2>Which fallacy is this?</h2><blockquote class="quote" style="margin:0">${esc(f.def)}</blockquote>` : `<h2>Name the fallacy</h2><blockquote class="quote" style="margin:0">${esc(it.t)}</blockquote>`}
-      <div class="opts ${a != null ? "locked" : ""}">${c.opts.map(id => `<button class="opt ${a != null && id === c.f ? "right" : ""} ${a != null && pk === id && id !== c.f ? "wrong" : ""}" data-rv="${id}" ${a != null ? "disabled" : ""}><b>${esc(FA.F[id].name)}</b></button>`).join("")}</div>
-      ${a != null ? `<p class="why"><b>${esc(f.name)}:</b> ${esc(f.def)} <br><b>Ask:</b> ${esc(f.ask)}</p>${next}` : ""}`;
+    const tagline = `<p><span class="tag">Fallacies</span></p>${stage}`;
+    const prompt = c.def ? `<h2>Which fallacy is this?</h2><blockquote class="quote" style="margin:0">${esc(f.def)}</blockquote>` : `<p class="eyebrow">Someone says:</p><blockquote class="quote" style="margin:0">${esc(it.t)}</blockquote>`;
+    if (a != null && c.nm == null) return top + tagline + prompt + next;
+    if (c.nm == null) return top + tagline + prompt + (c.unk ? `<p class="nudge">I don't recognise “${esc(c.unk)}”. Try again.</p>` : "") + `
+      <form id="rvname" class="sec"><label for="rvin"><b>Name the fallacy</b></label><input type="text" id="rvin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Type or say it" enterkeyhint="go"><button class="btn wide" type="submit">Check</button></form>
+      ${c.hint ? `<div class="opts">${c.opts.map(id => `<button class="opt" data-rvf="${id}"><b>${esc(FA.F[id].name)}</b></button>`).join("")}</div>` : `<button class="btn ghost wide" data-act="rv-hint">Stuck? Show choices</button>`}`;
+    const right = c.nm === c.f;
+    const verdict = `<p class="why">${right ? (c.hint ? "<b>Right</b>, but with the choices shown, so it comes back tomorrow to lock it in." : "<b>Right.</b>") : `<b>Not ${esc(fName(c.nm))}.</b> It's <b>${esc(f.name)}</b>: ${esc(f.def)}`}</p>`;
+    if (c.ex == null) return top + tagline + prompt + verdict + `<h2>What would you say back?</h2><textarea id="rvex" placeholder="Your reply…"></textarea>
+      <div class="row"><button class="btn" data-act="rv-ex">Compare</button><button class="btn ghost" data-act="rv-skip">Skip</button></div>`;
+    const cmp = (c.ex ? `<section class="card"><p class="eyebrow">You said</p><p>${esc(c.ex)}</p></section>` : "") + `<section class="crux"><b>What you could say</b>“${esc(f.say)}”</section>`;
+    if (a == null) return top + tagline + prompt + verdict + cmp + `<h2>How did yours compare?</h2><div class="row"><button class="btn ghost" data-rvs="2">Just as good</button><button class="btn ghost" data-rvs="1">Partly</button><button class="btn ghost" data-rvs="0">Missed it</button></div>`;
+    return top + tagline + prompt + verdict + cmp + next;
   }
   if (c.t === "sd") {
     const T = SD[c.i], ch = T.check[c.c], o = c.flip ? [1, 0] : [0, 1];
@@ -599,10 +650,24 @@ function vReview() {
       <div class="chk"><div class="row">${o.map(si => `<button data-rv="${si}" class="${a != null && si === ch.side ? "right" : a != null && pk === si ? "wrong" : ""}" ${a != null ? "disabled" : ""}>${esc(T.sides[si].name)}</button>`).join("")}</div></div>
       ${a != null ? `<p class="why"><b>The crux:</b> ${esc(T.crux)}</p>${next}` : ""}`;
   }
-  const p = P[c.p];
+  const p = PZ[c.p];
   ensurePuzzle("rev-" + today + "-" + R.i, p, { strict: true, onEnd: r => { if (R.res[R.i] != null) return; R.res[R.i] = r.solved; srsGrade(c.id, r.solved); addXP(r.solved ? 5 : 0); save(); render(); } });
   if (a != null && !CG.over) { CG.over = true; CG.msg = "Already reviewed."; }
   return top + `<p><span class="tag">Chess · a puzzle you missed before</span></p>${stage}` + chessPanel(next);
+}
+function rvFa(kind, v) {
+  const R = D().review, c = R.cards[R.i];
+  if (R.res[R.i] != null) return;
+  if (kind === "name") { const k = matchFallacy(v); if (!k) c.unk = v; else { c.unk = null; c.nm = k; } }
+  else if (kind === "pick") c.nm = v;
+  else if (kind === "hint") c.hint = true;
+  else if (kind === "ex") { const t = $("#rvex"); c.ex = t ? t.value.trim() : ""; if (!c.ex) { toast("Write a reply first, or tap Skip"); c.ex = null; return; } }
+  else if (kind === "skip" || kind === "self") {
+    if (kind === "skip") c.ex = "";
+    const ok = c.nm === c.f && !c.hint && (kind === "skip" || +v > 0);
+    R.res[R.i] = ok; srsGrade(c.id, ok); addXP(ok ? 5 : 0);
+  }
+  save(); render();
 }
 function rvPick(v) {
   const R = D().review, c = R.cards[R.i];
@@ -612,6 +677,34 @@ function rvPick(v) {
   else if (c.t === "fa") ok = v === c.f;
   else { v = +v; ok = v === SD[c.i].check[c.c].side; }
   R.picks[R.i] = v; R.res[R.i] = ok; srsGrade(c.id, ok); addXP(ok ? 5 : 0); save(); render();
+}
+
+/* chess level */
+function ratingForms() {
+  const cc = S.chess.cc;
+  return `<section class="sec"><h2>Your chess level</h2>
+    <p class="small muted">Puzzles are picked near your rating, now <b>${S.chess.r}</b>.${cc ? ` Linked to chess.com as <b>${esc(cc.u)}</b> (best puzzle rating ${cc.best}).` : ""} chess.com only shares your best-ever puzzle rating, so lower it below if you're not at your peak.</p>
+    <form id="ccform" class="row"><input type="text" id="ccuser" style="flex:2" placeholder="chess.com username" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(cc ? cc.u : "")}"><button class="btn" type="submit">Get rating</button></form>
+    <form id="rform" class="row"><input type="text" id="rval" style="flex:2" inputmode="numeric" placeholder="Or type a rating, e.g. 1400" autocomplete="off"><button class="btn ghost" type="submit">Set</button></form></section>`;
+}
+function setRating(r) {
+  S.chess.r = Math.max(400, Math.min(3000, Math.round(r)));
+  const c = D().chess;
+  if (c && !c.done && c.i === 0 && !c.res.length) { c.ids = dailyChessIds(today); CG = null; }
+  S.ratedCur = null; save(); render();
+}
+async function linkChessCom(u) {
+  u = String(u || "").trim().toLowerCase();
+  if (!/^[a-z0-9_-]{3,25}$/.test(u)) { toast("That doesn't look like a chess.com username"); return; }
+  toast("Asking chess.com…");
+  try {
+    const r = await fetch("https://api.chess.com/pub/player/" + encodeURIComponent(u) + "/stats");
+    if (r.status === 404) throw new Error("No chess.com player with that name");
+    if (!r.ok) throw new Error("chess.com didn't answer. Try again later.");
+    const d = await r.json(), best = d.tactics && d.tactics.highest && d.tactics.highest.rating;
+    if (!best) throw new Error("That account has no puzzle rating yet");
+    S.chess.cc = { u, best, at: today }; setRating(best); toast("Puzzle rating set to " + S.chess.r);
+  } catch (err) { toast(err && err.message ? err.message : "Couldn't reach chess.com"); }
 }
 
 /* watch */
@@ -680,6 +773,7 @@ function vMe() {
     <section class="sec"><h2>Last 16 weeks</h2><div class="heat">${cells}</div><p class="small muted">Darker = more XP. Orange ring = goal met. Blue = freeze used.</p></section>
     ${mast ? `<section class="sec"><h2>Fallacy accuracy</h2>${mast}</section>` : ""}
     <section class="sec"><h2>Badges</h2><div class="badges">${BADGES.map(([id, name, desc]) => `<div class="badge ${S.badges[id] ? "" : "off"}">${MEDAL(S.badges[id] ? "#ff9f1a" : "#9aa0c4")}<b>${name}</b>${desc}</div>`).join("")}</div></section>
+    ${ratingForms()}
     <section class="sec"><h2>Daily goal</h2><p class="small muted">How many of the 4 sessions count as a full day. Memory review is always included when ideas are due.</p>
       <div class="seg">${[1, 2, 3, 4].map(n => `<button data-goal="${n}" aria-pressed="${S.goal === n}">${n}</button>`).join("")}</div></section>
     <section class="sec"><h2>Make it a habit</h2>
@@ -745,7 +839,7 @@ function confetti() {
 
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-go],[data-act],[data-sq],[data-promo],[data-fpick],[data-epick],[data-co],[data-lean],[data-chk],[data-rv],[data-goal],[data-lesson],[data-debate],[data-vdel]");
+  const t = e.target.closest("[data-go],[data-act],[data-sq],[data-promo],[data-fpick],[data-epick],[data-co],[data-lean],[data-chk],[data-rv],[data-goal],[data-lesson],[data-debate],[data-vdel],[data-fself],[data-rvf],[data-rvs]");
   if (!t) return;
   const ds = t.dataset;
   if (ds.go) { e.preventDefault(); $("#modal").innerHTML = ""; go(ds.go); return; }
@@ -757,6 +851,9 @@ document.addEventListener("click", e => {
   if (ds.lean) { const [k, v] = ds.lean.split(":"); return sdAct(view === "sides", "lean", k, v); }
   if (ds.chk) { const [i, s] = ds.chk.split(":"); return sdAct(view === "sides", "chk", i, s); }
   if (ds.rv != null) return rvPick(ds.rv);
+  if (ds.rvf) return rvFa("pick", ds.rvf);
+  if (ds.rvs != null) return rvFa("self", ds.rvs);
+  if (ds.fself != null) { const p = curPick(), item = FA.BANK[D().fallacy.q[D().fallacy.i].id]; if (p.self != null) return; p.self = +ds.fself; addXP([0, 5, 10][p.self]); if (p.self === 0 && item.a !== "none") srsAdd("fa:" + item.a, true); save(); render(); return; }
   if (ds.goal) { S.goal = +ds.goal; save(); checkGoal(); render(); return; }
   if (ds.lesson) { const i = +ds.lesson; LR = { i, stage: 0, ans: [] }; go("lesson"); return; }
   if (ds.debate) { const i = +ds.debate; SR = { i, flip: Math.random() < 0.5, stage: 0, chk: [] }; go("debate"); return; }
@@ -767,12 +864,18 @@ document.addEventListener("click", e => {
   if (a === "chess-next") { const c = d.chess; if (c.res[c.i] == null) return; CG = null; if (c.i >= 2) { c.done = true; save(); checkGoal(); } else c.i++; save(); render(); window.scrollTo({ top: 0 }); return; }
   if (a === "rated-next") { S.ratedCur = pickRated(); CG = null; save(); render(); return; }
   if (a === "rush-start") { RU = { active: true, over: false, score: 0, lives: 3, end: Date.now() + 180000, used: [], n: 0 }; nextRush(); render(); return; }
-  if (a === "f-next") { const F = d.fallacy; const p = F.picks[F.i]; if (!p || !p.res) return; if (F.i >= 4) { F.done = true; save(); checkGoal(); } else F.i++; save(); render(); window.scrollTo({ top: 0 }); return; }
+  if (a === "f-next") { const F = d.fallacy; const p = F.picks[F.i]; if (!p || !p.res || p.ex == null) return; if (F.i >= 4) { F.done = true; save(); checkGoal(); } else F.i++; save(); render(); window.scrollTo({ top: 0 }); return; }
   if (a === "e-start") { E = { over: false, lives: 3, score: 0, combo: 0, bestCombo: 0, correct: 0, answered: 0, last: 0, queue: shuffle(FA.BANK.map(b => b.id)), pos: 0 }; eRound(); render(); return; }
   if (a === "e-next") { if (!E || !E.picked) return; if (E.lives <= 0) { E.over = true; if (E.score > S.endlessBest) S.endlessBest = E.score; addXP(Math.round(E.correct * 3), true); save(); } else eRound(); render(); window.scrollTo({ top: 0 }); return; }
   if (a === "co-next") return coAct(view === "cosmos", "next");
   if (a === "sd-next") return sdAct(view === "sides", "next");
   if (a === "sd-finish") return sdAct(view === "sides", "finish");
+  if (a === "f-hint") { curPick().hint = true; save(); render(); return; }
+  if (a === "f-ex") { const t = $("#fex"), v = t ? t.value.trim() : ""; if (!v) { toast("Write a reply first, or tap Skip"); return; } curPick().ex = v; save(); render(); return; }
+  if (a === "f-skip") { curPick().ex = ""; save(); render(); return; }
+  if (a === "rv-hint") return rvFa("hint");
+  if (a === "rv-ex") return rvFa("ex");
+  if (a === "rv-skip") return rvFa("skip");
   if (a === "rv-next") { const R = d.review; if (R.res[R.i] == null) return; CG = null; if (R.i >= R.cards.length - 1) { R.done = true; addXP(10, true); save(); checkGoal(); } else R.i++; save(); render(); window.scrollTo({ top: 0 }); return; }
   if (a === "v-done") { const v = S.videos.find(x => x.id === ds.id && !x.w); if (v) { v.w = today; d.video = v.id; d.extra = false; addXP(15); checkBadges(); save(); render(); } return; }
   if (a === "v-extra") { d.extra = true; save(); render(); return; }
@@ -791,6 +894,11 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", e => { if (e.target.id === "hints") { S.hints = e.target.checked; save(); render(); } });
 document.addEventListener("submit", e => {
+  const fid = e.target.id;
+  if (fid === "fname") { e.preventDefault(); const v = $("#fin").value; if (!v.trim()) return; const k = matchFallacy(v); if (!k) { curPick().unk = v.trim(); save(); render(); } else pickFallacy(k); return; }
+  if (fid === "rvname") { e.preventDefault(); const v = $("#rvin").value; if (v.trim()) rvFa("name", v.trim()); return; }
+  if (fid === "ccform") { e.preventDefault(); linkChessCom($("#ccuser").value); return; }
+  if (fid === "rform") { e.preventDefault(); const n = parseInt($("#rval").value, 10); if (!(n >= 400 && n <= 3000)) { toast("Enter a rating between 400 and 3000"); return; } setRating(n); toast("Puzzle rating set to " + S.chess.r); return; }
   if (e.target.id !== "vform") return;
   e.preventDefault();
   const id = ytId($("#vurl").value);
@@ -815,6 +923,7 @@ setInterval(() => {
   const cd = $("#cd"); if (cd) cd.textContent = countdown();
 }, 250);
 
+for (const id of Object.keys(S.srs)) if (id.startsWith("ch:") && !PZ[id.slice(3)]) delete S.srs[id];
 reconcile(); ensureDay(); checkBadges(); render();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 }
