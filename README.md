@@ -7,7 +7,7 @@ A personal daily-learning app to use instead of scrolling. Plain HTML/JS, no bui
 - **Chess** – 3 real puzzles a day from the Lichess puzzle database (CC0), picked around your rating: forks, pins, sacrifices, endgames, mating patterns. Link your chess.com username to start at your puzzle rating.
 - **Flag the fallacy** – 5 statements: type (or say) the fallacy's name, then write what you'd say back and compare it with a model reply.
 - **Cosmos** – one physics / black hole lesson + quiz + fact.
-- **Both sides** – one contested question: shared facts, the strongest case for each side, the crux, then sort arguments to the side that makes them. Records where you lean before and after.
+- **Both sides** – one contested question: shared facts, the strongest case for each side, the crux, then sort arguments to the side that makes them and recall the best point on each side from memory. No picking sides.
 - **Watch** (bonus) – one video a day from a queue you fill yourself; the next one unlocks tomorrow.
 
 Streaks, streak freezes (earned every 7 days), XP, levels, badges, a 16-week heatmap. Practice tab: rated puzzles, Puzzle Rush, endless fallacies, the rulebook, lesson library, debate archive.

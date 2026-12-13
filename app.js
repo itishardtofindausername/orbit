@@ -77,6 +77,7 @@ function buildCard(id) {
   const [t, a, b] = id.split(":");
   if (t === "co") { const L = CO[+a]; if (!L || !L.quiz[+b]) return null; return { id, t, i: +a, q: +b, order: shuffle(L.quiz[+b].o.map((_, i) => i)) }; }
   if (t === "fa") { const items = FA.BANK.filter(x => x.a === a); if (!items.length) return null; const it = items[Math.floor(Math.random() * items.length)]; return { id, t, f: a, item: it.id, def: Math.random() < 0.3, opts: makeOptions(it, Math.random) }; }
+  if (t === "sr") return SD[+a] ? { id, t, i: +a, flip: Math.random() < 0.5 } : null;
   if (t === "sd") { const T = SD[+a]; if (!T || !T.check[+b]) return null; return { id, t, i: +a, c: +b, flip: Math.random() < 0.5 }; }
   if (t === "ch") return PZ[a] ? { id, t, p: a } : null;
   return null;
@@ -146,7 +147,7 @@ const BADGES = [
   ["rush10", "Rusher", "10 in Puzzle Rush", () => S.rushBest >= 10],
   ["cos10", "Stargazer", "10 cosmos lessons", () => S.cosmosDone.length >= 10],
   ["sides7", "Fair witness", "7 debates, both sides", () => S.sidesDone.length >= 7],
-  ["mind", "Open mind", "View shifted 3 times", () => S.shifts >= 3],
+  ["both", "Both ways", "Recall both sides 5 times", () => (S.bothCount || 0) >= 5],
   ["mem", "Long memory", "10 ideas at 30+ days", () => Object.values(S.srs).filter(c => c.b >= 4).length >= 10],
   ["vid10", "Curator", "10 videos watched", () => S.videos.filter(v => v.w).length >= 10]
 ];
@@ -555,31 +556,34 @@ function vLibrary() {
     `<div class="list">${CO.map((L, i) => `<button class="li" data-lesson="${i}"><span class="tx"><b>${esc(L.title)}</b><span>${esc(L.tag)}</span></span>${S.cosmosDone.includes(i) ? `<span class="ok">${CHECK}</span>` : ""}</button>`).join("")}</div>`;
 }
 
-/* both sides */
+/* both sides: learn the strongest case on each side, then recall it */
 let SR = null;
+const recallBox = (T, o) => o.map(si => `<label for="r${si}"><b>${esc(T.sides[si].name)}</b></label><textarea id="r${si}" placeholder="The strongest point for this side…"></textarea>`).join("");
+function compareBlock(T, o, mine) {
+  return o.map((si, k) => `<section class="sidecard ${k ? "b" : "a"}"><h3>${esc(T.sides[si].name)}</h3>${mine && mine[si] ? `<p class="small" style="margin-bottom:8px"><b>You wrote:</b> ${esc(mine[si])}</p>` : ""}<ul>${T.sides[si].pts.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`).join("");
+}
+const rateRow = attr => `<div class="row"><button class="btn ghost" data-${attr}="2">Got both</button><button class="btn ghost" data-${attr}="1">Got one</button><button class="btn ghost" data-${attr}="0">Neither</button></div>`;
 function sidesHtml(ss, daily) {
-  const T = SD[ss.i], o = ss.flip ? [1, 0] : [0, 1], A = T.sides[o[0]], B = T.sides[o[1]];
+  if (ss.v !== 2) { if (!ss.done) { ss.stage = 0; ss.chk = []; } else ss.stage = 4; ss.v = 2; }
+  const T = SD[ss.i], o = ss.flip ? [1, 0] : [0, 1];
   const top = head(`${daily ? "Today's debate" : "Debate"} · ${ss.i + 1} of ${SD.length}`, esc(T.q));
-  const leanRow = (k) => { const labels = [`Strongly: ${A.name}`, `Lean: ${A.name}`, "Unsure", `Lean: ${B.name}`, `Strongly: ${B.name}`]; return `<div class="lean">${labels.map((l, d) => { const v = (d - 2) * (ss.flip ? -1 : 1); return `<button data-lean="${k}:${v}" aria-pressed="${ss[k] === v}">${esc(l)}</button>`; }).join("")}</div>`; };
-  if (ss.stage === 0) return top + `<p>Before you read anything: where do you lean right now? Be honest. Nobody sees this but you.</p>${leanRow("lean0")}`;
-  if (ss.stage === 1) return top + `<section class="card"><h3 style="margin-bottom:8px">Facts both sides can work from</h3><ul class="facts">${T.facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul></section>
-    <section class="sidecard a"><h3>The best case: ${esc(A.name)}</h3><ul>${A.pts.map(p => `<li>${esc(p)}</li>`).join("")}</ul></section>
-    <section class="sidecard b"><h3>The best case: ${esc(B.name)}</h3><ul>${B.pts.map(p => `<li>${esc(p)}</li>`).join("")}</ul></section>
-    <section class="crux"><b>The real crux</b>${esc(T.crux)}</section>
+  if (ss.stage === 0) return top + `<p class="muted">No need to pick a side. The goal is to understand the best case on each, so you could explain either one to someone.</p>
+    <section class="card"><h3 style="margin-bottom:8px">Facts both sides can work from</h3><ul class="facts">${T.facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul></section>
+    ${o.map((si, k) => `<section class="sidecard ${k ? "b" : "a"}"><h3>The case: ${esc(T.sides[si].name)}</h3><ul>${T.sides[si].pts.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`).join("")}
+    <section class="crux"><b>What the disagreement really comes down to</b>${esc(T.crux)}</section>
     <button class="btn wide" data-act="sd-next">Test yourself</button>`;
-  if (ss.stage === 2) {
+  if (ss.stage === 1) {
     const all = T.check.every((_, i) => ss.chk[i] != null);
-    return top + `<p>Which side would make each argument? This is how you prove you can see the issue from both sides.</p>
+    return top + `<p>Which side would make each argument?</p>
       ${T.check.map((c, i) => { const a = ss.chk[i]; return `<div class="chk"><p>${esc(c.s)}</p><div class="row">${o.map(si => `<button data-chk="${i}:${si}" class="${a != null && si === c.side ? "right" : a === si ? "wrong" : ""}" ${a != null ? "disabled" : ""}>${esc(T.sides[si].name)}</button>`).join("")}</div></div>`; }).join("")}
       ${all ? `<button class="btn wide" data-act="sd-next">Continue</button>` : ""}`;
   }
-  if (ss.stage === 3) return top + `<p>Now that you've read both cases: where do you lean?</p>${leanRow("lean1")}
-    <label for="note"><b>The strongest point from the side you lean against</b> <span class="muted small">(optional, saved for you)</span></label>
-    <textarea id="note" placeholder="Write it in your own words">${esc(ss.note || "")}</textarea>
-    <button class="btn wide" data-act="sd-finish" ${ss.lean1 == null ? "disabled" : ""}>Finish</button>`;
-  const moved = ss.lean1 !== ss.lean0;
-  return top + `<section class="card"><p class="big">${ss.chk.filter((a, i) => a === T.check[i].side).length}/${T.check.length}</p><p>arguments placed correctly.</p>
-    <p style="margin-top:8px">${moved ? "Your view moved after reading both sides. That's what thinking looks like." : "Your view held steady. That's fine too, as long as you can state the other side's best point."}</p></section>
+  if (ss.stage === 2) return top + `<h2>Now from memory</h2><p class="muted">Without scrolling back: what's the strongest point for each side? A few words each is enough.</p>
+    ${recallBox(T, o)}
+    <div class="row"><button class="btn" data-act="sd-recall">Compare</button><button class="btn ghost" data-act="sd-skip">Skip</button></div>`;
+  if (ss.stage === 3) return top + `<h2>How did you do?</h2>` + compareBlock(T, o, ss.mine) + rateRow("sdself");
+  const placed = ss.chk.filter((a, i) => a === T.check[i].side).length;
+  return top + `<section class="card"><p class="big">${placed}/${T.check.length}</p><p>arguments placed correctly${ss.self != null ? `, and you recalled ${["neither side's", "one side's", "both sides'"][ss.self]} best point` : ""}. You'll recall both sides again tomorrow, then in 3 days, a week, and further apart.</p></section>
     <section class="crux"><b>Remember the crux</b>${esc(T.crux)}</section>
     <button class="btn wide" data-go="${daily ? "today" : "archive"}">${daily ? "Back to today" : "Back to debates"}</button>`;
 }
@@ -587,16 +591,22 @@ const vSides = () => sidesHtml(D().sides, true);
 const vDebate = () => SR ? sidesHtml(SR, false) : vArchive();
 function sdAct(daily, kind, a, b) {
   const ss = daily ? D().sides : SR, T = SD[ss.i];
-  if (kind === "lean") { ss[a] = +b; if (a === "lean0") { ss.stage = 1; window.scrollTo({ top: 0 }); } }
-  else if (kind === "chk") { const i = +a; if (ss.chk[i] != null) return; ss.chk[i] = +b; addXP(+b === T.check[i].side ? 5 : 0); }
+  if (kind === "chk") { const i = +a; if (ss.chk[i] != null) return; ss.chk[i] = +b; addXP(+b === T.check[i].side ? 5 : 0); }
   else if (kind === "next") { ss.stage++; window.scrollTo({ top: 0 }); }
-  else if (kind === "finish") {
-    const n = $("#note"); ss.note = n ? n.value.trim() : "";
-    if (ss.note) S.notes.push({ d: today, i: ss.i, t: ss.note });
-    if (ss.lean1 !== ss.lean0) S.shifts++;
+  else if (kind === "recall") {
+    const m = {}; [0, 1].forEach(si => { const t = $("#r" + si); m[si] = t ? t.value.trim() : ""; });
+    if (!m[0] && !m[1]) { toast("Write at least one point, or tap Skip"); return; }
+    ss.mine = m; ss.stage = 3;
+    S.notes.push({ d: today, i: ss.i, t: T.sides.map((sd, si) => m[si] ? sd.name + ": " + m[si] : "").filter(Boolean).join(" · ") });
+    window.scrollTo({ top: 0 });
+  }
+  else if (kind === "skip" || kind === "self") {
+    ss.self = kind === "self" ? +a : null;
+    if (ss.self === 2) S.bothCount = (S.bothCount || 0) + 1;
     T.check.forEach((c, i) => srsAdd(`sd:${ss.i}:${i}`, ss.chk[i] !== c.side));
+    srsAdd("sr:" + ss.i, ss.self !== 2);
     if (!S.sidesDone.includes(ss.i)) S.sidesDone.push(ss.i);
-    ss.stage = 4; addXP(15);
+    ss.stage = 4; addXP(15 + (ss.self || 0) * 5);
     if (daily && !ss.done) { ss.done = true; save(); checkGoal(); }
     window.scrollTo({ top: 0 });
   }
@@ -605,7 +615,7 @@ function sdAct(daily, kind, a, b) {
 function vArchive() {
   return head(`${S.sidesDone.length} of ${SD.length} read`, "Debates", `<p class="muted">Every contested question, from both sides.</p>`) +
     `<div class="list">${SD.map((T, i) => `<button class="li" data-debate="${i}"><span class="tx"><b>${esc(T.q)}</b></span>${S.sidesDone.includes(i) ? `<span class="ok">${CHECK}</span>` : ""}</button>`).join("")}</div>` +
-    (S.notes.length ? `<h2>Your notes</h2><div class="list">${S.notes.slice().reverse().map(n => `<div class="card"><p class="small muted">${esc(n.d)} · ${esc(SD[n.i] ? SD[n.i].q : "")}</p><p>${esc(n.t)}</p></div>`).join("")}</div>` : "");
+    (S.notes.length ? `<h2>What you recalled</h2><div class="list">${S.notes.slice().reverse().map(n => `<div class="card"><p class="small muted">${esc(n.d)} · ${esc(SD[n.i] ? SD[n.i].q : "")}</p><p>${esc(n.t)}</p></div>`).join("")}</div>` : "");
 }
 
 /* memory review */
@@ -643,6 +653,12 @@ function vReview() {
     const cmp = (c.ex ? `<section class="card"><p class="eyebrow">You said</p><p>${esc(c.ex)}</p></section>` : "") + `<section class="crux"><b>What you could say</b>“${esc(f.say)}”</section>`;
     if (a == null) return top + tagline + prompt + verdict + cmp + `<h2>How did yours compare?</h2><div class="row"><button class="btn ghost" data-rvs="2">Just as good</button><button class="btn ghost" data-rvs="1">Partly</button><button class="btn ghost" data-rvs="0">Missed it</button></div>`;
     return top + tagline + prompt + verdict + cmp + next;
+  }
+  if (c.t === "sr") {
+    const T = SD[c.i], o = c.flip ? [1, 0] : [0, 1];
+    const intro = `<p><span class="tag">Both sides</span></p>${stage}<h2>${esc(T.q)}</h2>`;
+    if (c.mine == null) return top + intro + `<p class="muted">From memory: what's the strongest point for each side?</p>${recallBox(T, o)}<div class="row"><button class="btn" data-act="sr-cmp">Compare</button></div>`;
+    return top + intro + compareBlock(T, o, c.mine) + `<section class="crux"><b>The crux</b>${esc(T.crux)}</section>` + (a == null ? `<h2>How did you do?</h2>` + rateRow("srs") : next);
   }
   if (c.t === "sd") {
     const T = SD[c.i], ch = T.check[c.c], o = c.flip ? [1, 0] : [0, 1];
@@ -839,7 +855,7 @@ function confetti() {
 
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-go],[data-act],[data-sq],[data-promo],[data-fpick],[data-epick],[data-co],[data-lean],[data-chk],[data-rv],[data-goal],[data-lesson],[data-debate],[data-vdel],[data-fself],[data-rvf],[data-rvs]");
+  const t = e.target.closest("[data-go],[data-act],[data-sq],[data-promo],[data-fpick],[data-epick],[data-co],[data-chk],[data-rv],[data-goal],[data-lesson],[data-debate],[data-vdel],[data-fself],[data-rvf],[data-rvs],[data-sdself],[data-srs]");
   if (!t) return;
   const ds = t.dataset;
   if (ds.go) { e.preventDefault(); $("#modal").innerHTML = ""; go(ds.go); return; }
@@ -848,7 +864,8 @@ document.addEventListener("click", e => {
   if (ds.fpick) return pickFallacy(ds.fpick);
   if (ds.epick) return pickEndless(ds.epick);
   if (ds.co != null) return coAct(view === "cosmos", "pick", +ds.co);
-  if (ds.lean) { const [k, v] = ds.lean.split(":"); return sdAct(view === "sides", "lean", k, v); }
+  if (ds.sdself != null) return sdAct(view === "sides", "self", ds.sdself);
+  if (ds.srs != null) { const R = D().review, c = R.cards[R.i]; if (R.res[R.i] != null) return; const v = +ds.srs, ok = v === 2; if (ok) S.bothCount = (S.bothCount || 0) + 1; R.res[R.i] = ok; srsGrade(c.id, ok); addXP(v * 3); save(); render(); return; }
   if (ds.chk) { const [i, s] = ds.chk.split(":"); return sdAct(view === "sides", "chk", i, s); }
   if (ds.rv != null) return rvPick(ds.rv);
   if (ds.rvf) return rvFa("pick", ds.rvf);
@@ -869,7 +886,9 @@ document.addEventListener("click", e => {
   if (a === "e-next") { if (!E || !E.picked) return; if (E.lives <= 0) { E.over = true; if (E.score > S.endlessBest) S.endlessBest = E.score; addXP(Math.round(E.correct * 3), true); save(); } else eRound(); render(); window.scrollTo({ top: 0 }); return; }
   if (a === "co-next") return coAct(view === "cosmos", "next");
   if (a === "sd-next") return sdAct(view === "sides", "next");
-  if (a === "sd-finish") return sdAct(view === "sides", "finish");
+  if (a === "sd-recall") return sdAct(view === "sides", "recall");
+  if (a === "sd-skip") return sdAct(view === "sides", "skip");
+  if (a === "sr-cmp") { const R = D().review, c = R.cards[R.i], m = {}; [0, 1].forEach(si => { const t = $("#r" + si); m[si] = t ? t.value.trim() : ""; }); if (!m[0] && !m[1]) { toast("Write at least one point"); return; } c.mine = m; save(); render(); return; }
   if (a === "f-hint") { curPick().hint = true; save(); render(); return; }
   if (a === "f-ex") { const t = $("#fex"), v = t ? t.value.trim() : ""; if (!v) { toast("Write a reply first, or tap Skip"); return; } curPick().ex = v; save(); render(); return; }
   if (a === "f-skip") { curPick().ex = ""; save(); render(); return; }
