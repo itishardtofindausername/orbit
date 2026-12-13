@@ -31,3 +31,11 @@ sw.js               offline cache (bump VERSION after changing files)
 - A whole new subject (history, economics, psychology…): ask Claude to add a new track modelled on Cosmos.
 
 Progress lives in the browser's localStorage on your phone. Use **Me → Backup** now and then.
+
+## Daily reminder (push notifications)
+
+- In Orbit (opened from the Home Screen icon): Me → Daily reminder → pick a time → Turn on reminders → Allow. Orbit then shows a code.
+- The code goes into the repo secret `ORBIT_PUSH` (Settings → Secrets and variables → Actions). If the time or phone changes, update the secret with the new code.
+- `.github/workflows/remind.yml` runs hourly on GitHub Actions and sends the push in the hour after your chosen time. `.github/remind.mjs` does the sending, using the `VAPID_PUBLIC` / `VAPID_PRIVATE` secrets.
+- The message comes from `sw.js`, which reads the streak the app last saved: done today, streak at risk, or just a nudge.
+- To send one right now: Actions → Daily reminder → Run workflow.

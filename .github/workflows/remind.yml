@@ -1,0 +1,42 @@
+name: Daily reminder
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # hourly; the script only sends in the hour after your chosen time
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Send a reminder right now"
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - id: due
+        run: node .github/remind.mjs check
+        env:
+          ORBIT_PUSH: ${{ secrets.ORBIT_PUSH }}
+          FORCE: ${{ inputs.force }}
+      - if: steps.due.outputs.due == 'true'
+        run: npm install --no-save --no-package-lock --silent web-push@3.6.7 && node .github/remind.mjs send
+        env:
+          ORBIT_PUSH: ${{ secrets.ORBIT_PUSH }}
+          VAPID_PUBLIC: ${{ secrets.VAPID_PUBLIC }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          FORCE: ${{ inputs.force }}
+      # GitHub pauses schedules in repos with no activity for 60 days; re-enabling keeps it running
+      - name: Keep the schedule alive
+        if: github.event_name == 'schedule'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/remind.yml/enable" || true
+        env:
+          GH_TOKEN: ${{ github.token }}

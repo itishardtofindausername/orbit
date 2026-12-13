@@ -695,6 +695,45 @@ function rvPick(v) {
   R.picks[R.i] = v; R.res[R.i] = ok; srsGrade(c.id, ok); addXP(ok ? 5 : 0); save(); render();
 }
 
+/* daily reminder (web push) */
+const VAPID_PUBLIC = "BBAez6Wjf_eF4gsGmqMsSZATM0vU47gmyr_ch5ADVvdoJIlsGs0gyBlWDDHVYsLxdpgQgwAd2gXjjvte_vYksNM";
+const b64u = x => { const pd = "=".repeat((4 - x.length % 4) % 4), b = atob((x + pd).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+function reminderHtml() {
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const can = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const pr = S.push || {};
+  let body;
+  if (!standalone) body = `<p class="small">Open Orbit from its Home Screen icon (not from Safari) to turn on reminders. iPhones only allow notifications for apps on the Home Screen.</p>`;
+  else if (!can) body = `<p class="small">This device can't receive web notifications. iPhones need iOS 16.4 or newer.</p>`;
+  else body = `<div class="row" style="align-items:center"><label for="rtime" style="flex:1"><b>Remind me at</b></label><input type="time" id="rtime" value="${esc(pr.time || "19:00")}" style="flex:1"></div>
+    <button class="btn wide" data-act="push-on">${pr.code ? "Update reminder" : "Turn on reminders"}</button>
+    ${pr.code ? `<p class="small"><b>Last step:</b> send this code to Claude. It tells the daily reminder how to reach this phone at ${esc(pr.time)}. If you change the time, send the new code.</p>
+      <textarea id="pushcode" readonly>${esc(pr.code)}</textarea>
+      <div class="row"><button class="btn ghost" data-act="push-share">Share code</button><button class="btn ghost" data-act="push-copy">Copy code</button></div>
+      <button class="btn ghost wide" data-act="push-test">Show a test notification</button>` : ""}`;
+  return `<section class="sec"><h2>Daily reminder</h2>${body}</section>`;
+}
+async function pushOn() {
+  const tEl = $("#rtime"), time = tEl && tEl.value ? tEl.value : "19:00";
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("Notifications are off. Allow them in Settings → Notifications → Orbit."); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) });
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    S.push = { time, tz, code: JSON.stringify({ sub: sub.toJSON(), time, tz }) };
+    save(); render(); toast("Allowed. One last step below.");
+  } catch (err) { toast("Couldn't turn on reminders: " + (err && err.message ? err.message : err)); }
+}
+function syncState() {
+  if (!("caches" in window)) return;
+  const j = JSON.stringify({ last: S.streak.last, cur: S.streak.cur, freezes: S.streak.freezes });
+  if (j === syncState.prev) return;
+  syncState.prev = j;
+  caches.open("orbit-state").then(c => c.put("state.json", new Response(j, { headers: { "content-type": "application/json" } }))).catch(() => {});
+}
+
 /* chess level */
 function ratingForms() {
   const cc = S.chess.cc;
@@ -789,13 +828,13 @@ function vMe() {
     <section class="sec"><h2>Last 16 weeks</h2><div class="heat">${cells}</div><p class="small muted">Darker = more XP. Orange ring = goal met. Blue = freeze used.</p></section>
     ${mast ? `<section class="sec"><h2>Fallacy accuracy</h2>${mast}</section>` : ""}
     <section class="sec"><h2>Badges</h2><div class="badges">${BADGES.map(([id, name, desc]) => `<div class="badge ${S.badges[id] ? "" : "off"}">${MEDAL(S.badges[id] ? "#ff9f1a" : "#9aa0c4")}<b>${name}</b>${desc}</div>`).join("")}</div></section>
+    ${reminderHtml()}
     ${ratingForms()}
     <section class="sec"><h2>Daily goal</h2><p class="small muted">How many of the 4 sessions count as a full day. Memory review is always included when ideas are due.</p>
       <div class="seg">${[1, 2, 3, 4].map(n => `<button data-goal="${n}" aria-pressed="${S.goal === n}">${n}</button>`).join("")}</div></section>
     <section class="sec"><h2>Make it a habit</h2>
       <div class="card small" style="display:flex;flex-direction:column;gap:8px">
         <p><b>Install:</b> open this page in Safari, tap Share, then Add to Home Screen. It opens full-screen like an app and works offline.</p>
-        <p><b>Daily reminder:</b> in the Shortcuts app, go to Automation, create a Time of Day automation (for example 8:00 PM), and add the action Open App or Open URL for Orbit.</p>
         <p><b>Swap the habit:</b> put Orbit where Instagram was on your home screen, and set a Screen Time limit for the apps you want to use less.</p>
       </div></section>
     <section class="sec"><h2>Backup</h2><p class="small muted">Progress is saved on this device only. Copy a backup now and then, and paste it here to restore.</p>
@@ -819,6 +858,7 @@ function render() {
   $("#view").innerHTML = VIEWS[view]();
   const tab = TABOF(view);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.go === tab ? "page" : "false"));
+  syncState();
   document.querySelector('meta[name="theme-color"]').content = view === "today" ? "#2d4bf0" : getComputedStyle(document.body).backgroundColor;
 }
 function go(v) {
@@ -889,6 +929,10 @@ document.addEventListener("click", e => {
   if (a === "sd-recall") return sdAct(view === "sides", "recall");
   if (a === "sd-skip") return sdAct(view === "sides", "skip");
   if (a === "sr-cmp") { const R = D().review, c = R.cards[R.i], m = {}; [0, 1].forEach(si => { const t = $("#r" + si); m[si] = t ? t.value.trim() : ""; }); if (!m[0] && !m[1]) { toast("Write at least one point"); return; } c.mine = m; save(); render(); return; }
+  if (a === "push-on") { pushOn(); return; }
+  if (a === "push-copy") { const c = S.push && S.push.code; if (!c) return; try { navigator.clipboard.writeText(c).then(() => toast("Code copied"), () => { $("#pushcode").select(); toast("Code selected. Copy it."); }); } catch (err) { $("#pushcode").select(); } return; }
+  if (a === "push-share") { const c = S.push && S.push.code; if (!c) return; if (navigator.share) navigator.share({ title: "Orbit reminder code", text: c }).catch(() => {}); else toast("Use Copy code instead"); return; }
+  if (a === "push-test") { navigator.serviceWorker.ready.then(r => r.showNotification("Orbit", { body: "This is what your daily reminder looks like.", icon: "icon-192.png", tag: "orbit-test" })).catch(err => toast("Test failed: " + err.message)); return; }
   if (a === "f-hint") { curPick().hint = true; save(); render(); return; }
   if (a === "f-ex") { const t = $("#fex"), v = t ? t.value.trim() : ""; if (!v) { toast("Write a reply first, or tap Skip"); return; } curPick().ex = v; save(); render(); return; }
   if (a === "f-skip") { curPick().ex = ""; save(); render(); return; }
